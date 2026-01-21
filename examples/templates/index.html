@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claude AI Chat</title>
+    <!-- 引入兼容的 marked.js 版本 -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@3.0.8/lib/marked.min.js"></script> <!-- 使用 3.x 版本 -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f7f7f7;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+        }
+
+        .chat-header {
+            text-align: center;
+            font-size: 24px;
+            color: #333;
+            margin: 20px;
+        }
+
+        .model-selector {
+            padding: 14px 20px;
+            font-size: 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 30px;
+            outline: none;
+            background-color: #fafafa;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 120px;
+            flex-shrink: 0;
+        }
+
+        .model-selector:focus {
+            border-color: #007BFF;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+        }
+
+        .clear-history-button {
+            padding: 14px 20px;
+            font-size: 14px;
+            border: 2px solid #dc3545;
+            border-radius: 30px;
+            outline: none;
+            background-color: #ffffff;
+            color: #dc3545;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 120px;
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        .clear-history-button:hover {
+            background-color: #dc3545;
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+        }
+
+        .clear-history-button:active {
+            transform: translateY(0);
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            margin-bottom: 10px;
+            max-height: calc(100vh - 140px);
+        }
+
+        .message {
+            display: flex;
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 20px;
+            max-width: 70%;
+            word-wrap: break-word;
+        }
+
+        .message.user {
+            background-color: #e0f7fa;
+            margin-left: auto;
+            text-align: right;
+            border-radius: 20px 20px 0 20px;
+        }
+
+        .message.assistant {
+            background-color: #f1f1f1;
+            margin-right: auto;
+            text-align: left;
+            border-radius: 20px 20px 20px 0;
+        }
+
+        .message .content {
+            max-width: 100%;
+            padding: 10px;
+        }
+
+        .message .content code {
+            background-color: #f4f4f4;
+            padding: 3px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            color: #e83e8c;
+            border: 1px solid #e9ecef;
+        }
+
+        .message .content pre {
+            background-color: #282c34;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            overflow-x: auto;
+            margin: 15px 0;
+            position: relative;
+            border: 1px solid #3e4451;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .message .content pre code {
+            background-color: transparent;
+            padding: 0;
+            border-radius: 0;
+            font-size: 14px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            display: block;
+            margin-top: 0;
+            color: #abb2bf;
+            border: none;
+            line-height: 1.5;
+        }
+
+        .code-block-container {
+            position: relative;
+            margin: 15px 0;
+        }
+
+        .code-header {
+            background-color: #21252b;
+            padding: 8px 15px;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #3e4451;
+            border-bottom: none;
+        }
+
+        .code-language {
+            color: #61dafb;
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        }
+
+        .code-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .copy-button {
+            background-color: #3e4451;
+            border: 1px solid #5c6370;
+            color: #abb2bf;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .copy-button:hover {
+            background-color: #4f5765;
+            color: #ffffff;
+        }
+
+        .copy-button.copied {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .code-block-container pre {
+            margin: 0;
+            border-radius: 0 0 8px 8px;
+            border-top: none;
+        }
+
+        /* 语法高亮样式 */
+        .code-keyword { color: #c678dd; }
+        .code-string { color: #98c379; }
+        .code-comment { color: #5c6370; font-style: italic; }
+        .code-number { color: #d19a66; }
+        .code-function { color: #61dafb; }
+        .code-operator { color: #56b6c2; }
+
+        .message .content blockquote {
+            border-left: 4px solid #007BFF;
+            padding-left: 15px;
+            color: #666;
+            margin: 15px 0;
+            background-color: #f8f9fa;
+            border-radius: 0 4px 4px 0;
+            padding: 10px 15px;
+            font-style: italic;
+        }
+
+        .message .content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 15px 0;
+            background-color: white;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .message .content th, .message .content td {
+            border: 1px solid #dee2e6;
+            padding: 12px;
+            text-align: left;
+        }
+
+        .message .content th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .message .content tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+
+        .message .content h1, .message .content h2, .message .content h3,
+        .message .content h4, .message .content h5, .message .content h6 {
+            margin: 20px 0 10px 0;
+            color: #333;
+        }
+
+        .message .content h1 { font-size: 24px; border-bottom: 2px solid #e9ecef; padding-bottom: 8px; }
+        .message .content h2 { font-size: 20px; }
+        .message .content h3 { font-size: 18px; }
+
+        .message .content p {
+            margin: 10px 0;
+            line-height: 1.6;
+        }
+
+        .message .content ul, .message .content ol {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+
+        .message .content li {
+            margin: 5px 0;
+            line-height: 1.5;
+        }
+
+        .typing-animation {
+            display: inline-block;
+            overflow: hidden;
+            white-space: nowrap;
+            animation: typing 0.1s steps(1, end), blink 0.8s step-end infinite;
+        }
+
+        @keyframes typing {
+            from { width: 0; }
+            to { width: 100%; }
+        }
+
+        @keyframes blink {
+            from, to { border-color: transparent; }
+            50% { border-color: #007BFF; }
+        }
+
+        .input-container {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding: 15px;
+            background-color: #ffffff;
+            border-top: 1px solid #ddd;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            bottom: 0;
+            z-index: 100;
+            gap: 15px;
+            min-width: 100%;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            width: 85%;
+            max-width: 1200px;
+            min-width: 600px;
+            flex: 1;
+        }
+
+        .input-wrapper {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .input-group input {
+            width: 100%;
+            min-width: 300px;
+            padding: 14px 24px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 30px;
+            outline: none;
+            transition: all 0.3s ease;
+            background-color: #fafafa;
+            resize: none;
+            overflow: hidden;
+            word-wrap: break-word;
+            line-height: 1.4;
+            max-height: 120px;
+        }
+
+        .input-group textarea {
+            width: 100%;
+            min-width: 300px;
+            min-height: 50px;
+            padding: 14px 24px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 30px;
+            outline: none;
+            transition: all 0.3s ease;
+            background-color: #fafafa;
+            resize: none;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            word-wrap: break-word;
+            line-height: 1.4;
+            max-height: 120px;
+        }
+
+        .input-group input:focus,
+        .input-group textarea:focus {
+            border-color: #007BFF;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+        }
+
+        .input-group button {
+            padding: 14px 28px;
+            font-size: 16px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            white-space: nowrap;
+            flex-shrink: 0;
+            align-self: flex-end;
+        }
+
+        .input-group button:hover {
+            background-color: #0056b3;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+        }
+
+        .input-group button:active {
+            transform: translateY(0);
+        }
+
+        .input-group button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .typing-indicator {
+            display: none;
+            color: #aaa;
+            font-style: italic;
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 14px;
+            white-space: nowrap;
+            z-index: 101;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .input-group {
+                width: 95%;
+                min-width: 300px;
+            }
+            
+            .input-group input,
+            .input-group textarea {
+                min-width: 200px;
+            }
+            
+            .model-selector {
+                min-width: 100px;
+                padding: 12px 16px;
+                font-size: 13px;
+            }
+            
+            .input-group button {
+                padding: 12px 20px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            🤖 AI Chat
+        </div>
+        <div class="messages" id="messages"></div>
+        <div class="input-container">
+            <div class="input-group">
+                <select id="model_selector" class="model-selector">
+                    <option value="claude">Claude</option>
+                    <option value="gpt">GPT</option>
+                </select>
+                <button id="clear_history" class="clear-history-button">🗑️ 清除历史</button>
+                <div class="input-wrapper">
+                    <textarea id="user_message" placeholder="Type your message..." rows="1"></textarea>
+                </div>
+                <button id="send_message">🚀 Send</button>
+            </div>
+            <div id="typing_indicator" class="typing-indicator">
+                AI is typing...
+                <span class="stream-loading"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentAssistantMessageDiv = null;
+        let currentAssistantContent = '';
+        let currentModel = 'claude';
+
+        // 初始化页面
+        document.addEventListener('DOMContentLoaded', async function() {
+            await loadAvailableModels();
+            await getCurrentModel();
+            initializeTextarea();
+            processCodeBlocks(document.getElementById('messages')); // 处理代码块
+        });
+
+        // 初始化textarea动态高度调整
+        function initializeTextarea() {
+            const textarea = document.getElementById('user_message');
+            
+            // 动态调整高度
+            function adjustHeight() {
+                textarea.style.height = 'auto';
+                const scrollHeight = textarea.scrollHeight;
+                const maxHeight = 120; // 最大高度120px
+                const minHeight = 50;  // 最小高度50px
+                
+                if (scrollHeight > maxHeight) {
+                    textarea.style.height = maxHeight + 'px';
+                    textarea.style.overflowY = 'scroll';
+                } else if (scrollHeight < minHeight) {
+                    textarea.style.height = minHeight + 'px';
+                    textarea.style.overflowY = 'hidden';
+                } else {
+                    textarea.style.height = scrollHeight + 'px';
+                    textarea.style.overflowY = 'hidden';
+                }
+            }
+
+            // 监听输入事件
+            textarea.addEventListener('input', adjustHeight);
+            textarea.addEventListener('paste', function() {
+                setTimeout(adjustHeight, 0);
+            });
+            
+            // 初始调整
+            adjustHeight();
+        }
+
+        // 加载可用模型列表
+        async function loadAvailableModels() {
+            try {
+                const response = await fetch('/get_available_models');
+                const data = await response.json();
+                
+                const selector = document.getElementById('model_selector');
+                selector.innerHTML = '';
+                
+                data.models.forEach(model => {
+                    const option = document.createElement('option');
+                    option.value = model;
+                    option.textContent = model.charAt(0).toUpperCase() + model.slice(1);
+                    selector.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Failed to load available models:', error);
+            }
+        }
+
+        // 获取当前模型
+        async function getCurrentModel() {
+            try {
+                const response = await fetch('/get_current_model');
+                const data = await response.json();
+                currentModel = data.current_model;
+                
+                document.getElementById('model_selector').value = currentModel;
+            } catch (error) {
+                console.error('Failed to get current model:', error);
+            }
+        }
+
+        // 模型选择器变化事件
+        document.getElementById('model_selector').addEventListener('change', async function() {
+            const selectedModel = this.value;
+            if (selectedModel === currentModel) return;
+
+            try {
+                // 显示加载状态
+                this.disabled = true;
+                
+                const response = await fetch('/switch_model', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ model_type: selectedModel })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentModel = selectedModel;
+                    
+                    // 添加系统消息
+                    appendMessage(`已切换到 ${selectedModel.charAt(0).toUpperCase() + selectedModel.slice(1)} 模型`, "system");
+                } else {
+                    alert('切换模型失败: ' + (data.error || '未知错误'));
+                    // 恢复之前的选择
+                    this.value = currentModel;
+                }
+            } catch (error) {
+                console.error('Model switch error:', error);
+                alert('切换模型时发生错误');
+                this.value = currentModel;
+            } finally {
+                this.disabled = false;
+            }
+        });
+
+        // 清除历史按钮事件
+        document.getElementById('clear_history').addEventListener('click', async function() {
+            try {
+                // 显示加载状态
+                this.disabled = true;
+                this.textContent = '清除中...';
+                
+                const response = await fetch('/clear_history', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    // 清除前端显示的消息
+                    document.getElementById('messages').innerHTML = '';
+                    
+                    // 添加系统消息
+                    appendMessage('对话历史已清除', "system");
+                } else {
+                    alert('清除历史失败: ' + (data.error || '未知错误'));
+                }
+            } catch (error) {
+                console.error('Clear history error:', error);
+                alert('清除历史时发生错误');
+            } finally {
+                this.disabled = false;
+                this.textContent = '🗑️ 清除历史';
+            }
+        });
+
+        document.getElementById("send_message").addEventListener("click", sendMessage);
+
+        // 添加键盘事件支持 - 支持Ctrl+Enter或Shift+Enter发送，单独Enter换行
+        document.getElementById("user_message").addEventListener("keydown", function(e) {
+            if (e.key === "Enter") {
+                if (e.ctrlKey || e.shiftKey) {
+                    // Ctrl+Enter 或 Shift+Enter 发送消息
+                    e.preventDefault();
+                    sendMessage();
+                }
+                // 单独的Enter允许换行，不做任何处理
+            }
+        });
+
+        async function sendMessage() {
+            const userMessage = document.getElementById("user_message").value.trim();
+            if (!userMessage) return;
+
+            // Display user message
+            appendMessage(userMessage, "user");
+
+            // Clear input and reset height
+            const textarea = document.getElementById("user_message");
+            textarea.value = '';
+            textarea.style.height = '50px';
+
+            // Show typing indicator
+            document.getElementById("typing_indicator").style.display = "block";
+
+            // Send the message to the backend for streaming
+            try {
+                const response = await fetch("/stream_chat", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ message: userMessage })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                // Create initial assistant message container
+                currentAssistantMessageDiv = document.createElement("div");
+                currentAssistantMessageDiv.classList.add("message", "assistant");
+                
+                const contentDiv = document.createElement("div");
+                contentDiv.classList.add("content");
+                currentAssistantMessageDiv.appendChild(contentDiv);
+
+                document.getElementById("messages").appendChild(currentAssistantMessageDiv);
+                currentAssistantContent = '';
+
+                // Process the stream
+                await processStream(reader, decoder, contentDiv);
+
+            } catch (error) {
+                console.error("Stream error:", error);
+                // Fallback to regular chat if streaming fails
+                await fallbackToRegularChat(userMessage);
+            } finally {
+                // Hide typing indicator
+                document.getElementById("typing_indicator").style.display = "none";
+                
+                // Reset current message reference
+                currentAssistantMessageDiv = null;
+                
+                // Scroll to bottom
+                const messagesDiv = document.getElementById("messages");
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+        }
+
+        async function processStream(reader, decoder, contentDiv) {
+            let buffer = '';
+            let isProcessing = false;
+            
+            while (true) {
+                const { done, value } = await reader.read();
+                
+                if (done) break;
+
+                const chunk = decoder.decode(value, { stream: true });
+                buffer += chunk;
+                
+                // Process complete lines
+                while (buffer.includes('\n')) {
+                    const lineIndex = buffer.indexOf('\n');
+                    const line = buffer.slice(0, lineIndex);
+                    buffer = buffer.slice(lineIndex + 1);
+                    
+                    if (line.startsWith('data: ')) {
+                        const data = line.slice(6); // Remove 'data: ' prefix
+                        
+                        if (data === '[DONE]') {
+                            break;
+                        }
+                        
+                        try {
+                            const parsed = JSON.parse(data);
+                            if (parsed.content) {
+                                currentAssistantContent += parsed.content;
+                                
+                                // Render markdown content with better performance
+                                const renderedMessage = marked(currentAssistantContent);
+                                contentDiv.innerHTML = renderedMessage;
+                                
+                                // 处理代码块
+                                processCodeBlocks(contentDiv);
+                                // Scroll to bottom as content grows
+                                const messagesDiv = document.getElementById("messages");
+                                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                            }
+                        } catch (e) {
+                            console.error("Error parsing SSE data:", e);
+                        }
+                    }
+                }
+            }
+        }
+
+        async function fallbackToRegularChat(userMessage) {
+            try {
+                const response = await fetch("/chat", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ message: userMessage })
+                });
+
+                const data = await response.json();
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                // Display assistant response (rendered from Markdown)
+                appendMessage(data.response, "assistant");
+            } catch (error) {
+                alert("Failed to get response. Please try again.");
+            }
+        }
+
+        function appendMessage(message, role) {
+            const messagesDiv = document.getElementById("messages");
+            const messageDiv = document.createElement("div");
+            messageDiv.classList.add("message", role);
+            
+            // 为系统消息添加特殊样式
+            if (role === "system") {
+                messageDiv.style.backgroundColor = "#fff3cd";
+                messageDiv.style.color = "#856404";
+                messageDiv.style.border = "1px solid #ffeaa7";
+                messageDiv.style.margin = "10px auto";
+                messageDiv.style.textAlign = "center";
+                messageDiv.style.fontSize = "14px";
+                messageDiv.style.fontStyle = "italic";
+            }
+            
+            messageDiv.style.opacity = "0";
+            messageDiv.style.transform = "translateY(10px)";
+
+            // If it's the assistant's response, format it using marked.js
+            if (role === "assistant") {
+                // Render Markdown content using marked() function
+                const renderedMessage = marked(message); // Use marked() to render Markdown
+                messageDiv.innerHTML = `<div class="content">${renderedMessage}</div>`;
+                
+                // 处理代码块
+                processCodeBlocks(messageDiv);
+            } else {
+                messageDiv.innerHTML = `<div class="content">${message}</div>`;
+            }
+
+            messagesDiv.appendChild(messageDiv);
+
+            // 动画显示消息
+            setTimeout(() => {
+                messageDiv.style.opacity = "1";
+                messageDiv.style.transform = "translateY(0)";
+            }, 50);
+
+            // Scroll to the bottom
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // 处理代码块，添加语言标签和复制按钮
+        function processCodeBlocks(element) {
+            const codeBlocks = element.querySelectorAll('pre code');
+            codeBlocks.forEach((codeBlock, index) => {
+                const pre = codeBlock.parentElement;
+                
+                // 避免重复处理
+                if (pre.parentElement.classList.contains('code-block-container')) {
+                    return;
+                }
+                
+                // 检测代码语言
+                const language = detectLanguage(codeBlock.textContent);
+                
+                // 创建容器
+                const container = document.createElement('div');
+                container.className = 'code-block-container';
+                
+                // 创建头部
+                const header = document.createElement('div');
+                header.className = 'code-header';
+                
+                const languageSpan = document.createElement('span');
+                languageSpan.className = 'code-language';
+                languageSpan.textContent = language;
+                
+                const actions = document.createElement('div');
+                actions.className = 'code-actions';
+                
+                const copyButton = document.createElement('button');
+                copyButton.className = 'copy-button';
+                copyButton.textContent = '复制';
+                copyButton.onclick = () => copyCode(codeBlock.textContent, copyButton);
+                
+                actions.appendChild(copyButton);
+                header.appendChild(languageSpan);
+                header.appendChild(actions);
+                
+                // 重新组织DOM结构
+                pre.parentElement.insertBefore(container, pre);
+                container.appendChild(header);
+                container.appendChild(pre);
+                
+                // 应用语法高亮
+                applySyntaxHighlight(codeBlock, language);
+            });
+        }
+
+        // 检测编程语言
+        function detectLanguage(code) {
+            const patterns = {
+                'javascript': [/function\s+\w+\s*\(/, /const\s+\w+\s*=/, /let\s+\w+\s*=/, /var\s+\w+\s*=/, /console\.log/, /document\./, /window\./],
+                'python': [/def\s+\w+\s*\(/, /import\s+\w+/, /from\s+\w+\s+import/, /print\s*\(/, /class\s+\w+/, /__init__/, /if\s+__name__\s*==\s*['"]\s*__main__\s*['"]:/],
+                'java': [/public\s+class\s+\w+/, /public\s+static\s+void\s+main/, /System\.out\.println/, /import\s+java\./, /private\s+\w+/, /public\s+\w+/],
+                'html': [/<html/, /<head/, /<body/, /<div/, /<script/, /<style/, /<!DOCTYPE/],
+                'css': [/\.\w+\s*{/, /#\w+\s*{/, /\w+\s*:\s*\w+;/, /@media/, /margin\s*:/, /padding\s*:/],
+                'sql': [/SELECT\s+/, /FROM\s+/, /WHERE\s+/, /INSERT\s+INTO/, /UPDATE\s+/, /DELETE\s+FROM/, /CREATE\s+TABLE/],
+                'json': [/^\s*{/, /^\s*\[/, /"[\w\s]+"\s*:\s*/, /"[\w\s]+"\s*,/],
+                'bash': [/#!/, /echo\s/, /cd\s/, /ls\s/, /grep\s/, /awk\s/, /sed\s/],
+                'xml': [/<\?xml/, /<\/\w+>/, /<\w+[^>]*>/],
+                'php': [/<\?php/, /\$\w+/, /echo\s/, /function\s+\w+\s*\(/, /class\s+\w+/],
+                'cpp': [/#include\s*</, /std::/, /cout\s*<</, /cin\s*>>/, /int\s+main\s*\(/],
+                'c': [/#include\s*</, /printf\s*\(/, /scanf\s*\(/, /int\s+main\s*\(/, /void\s+\w+\s*\(/]
+            };
+
+            // 检查每种语言的模式
+            for (const [lang, regexArray] of Object.entries(patterns)) {
+                let matches = 0;
+                for (const regex of regexArray) {
+                    if (regex.test(code)) {
+                        matches++;
+                    }
+                }
+                // 如果匹配到多个模式，认为是该语言
+                if (matches >= 2) {
+                    return lang;
+                }
+            }
+
+            // 检查单个强特征
+            if (/def\s+\w+\s*\(.*\):/.test(code)) return 'python';
+            if (/function\s+\w+\s*\([^)]*\)\s*{/.test(code)) return 'javascript';
+            if (/public\s+class\s+\w+/.test(code)) return 'java';
+            if (/<[^>]+>/.test(code) && !/<\?/.test(code)) return 'html';
+            if (/\{\s*"/.test(code) && /"\s*:\s*["\[{]/.test(code)) return 'json';
+
+            return 'text';
+        }
+
+        // 简单的语法高亮
+        function applySyntaxHighlight(codeElement, language) {
+            let html = codeElement.innerHTML;
+            
+            if (language === 'javascript') {
+                html = html.replace(/\b(function|const|let|var|if|else|for|while|return|class|extends)\b/g, '<span class="code-keyword">$1</span>');
+                html = html.replace(/(["'`])((?:\\.|(?!\1)[^\\])*?)\1/g, '<span class="code-string">$1$2$1</span>');
+                html = html.replace(/\/\/.*$/gm, '<span class="code-comment">$&</span>');
+            } else if (language === 'python') {
+                html = html.replace(/\b(def|class|if|elif|else|for|while|import|from|return|try|except|with|as)\b/g, '<span class="code-keyword">$1</span>');
+                html = html.replace(/(["'])((?:\\.|(?!\1)[^\\])*?)\1/g, '<span class="code-string">$1$2$1</span>');
+                html = html.replace(/#.*$/gm, '<span class="code-comment">$&</span>');
+            } else if (language === 'java') {
+                html = html.replace(/\b(public|private|protected|static|class|interface|extends|implements|if|else|for|while|return)\b/g, '<span class="code-keyword">$1</span>');
+                html = html.replace(/(["'])((?:\\.|(?!\1)[^\\])*?)\1/g, '<span class="code-string">$1$2$1</span>');
+                html = html.replace(/\/\/.*$/gm, '<span class="code-comment">$&</span>');
+            }
+            
+            // 高亮数字
+            html = html.replace(/\b\d+(\.\d+)?\b/g, '<span class="code-number">$&</span>');
+            
+            codeElement.innerHTML = html;
+        }
+
+        // 复制代码功能
+        async function copyCode(code, button) {
+            try {
+                await navigator.clipboard.writeText(code);
+                const originalText = button.textContent;
+                button.textContent = '已复制';
+                button.classList.add('copied');
+                
+                setTimeout(() => {
+                    button.textContent = originalText;
+                    button.classList.remove('copied');
+                }, 2000);
+            } catch (err) {
+                console.error('复制失败:', err);
+                button.textContent = '复制失败';
+                setTimeout(() => {
+                    button.textContent = '复制';
+                }, 2000);
+            }
+        }
+
+        // 清除历史记录功能
+        // document.getElementById("clear_history").addEventListener("click", function() {
+        //     const messagesDiv = document.getElementById("messages");
+        //     messagesDiv.innerHTML = ''; // 清空消息记录
+        // });
+    </script>
+</body>
+</html>
